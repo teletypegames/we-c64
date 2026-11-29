@@ -1,16 +1,28 @@
+/* The disk on the host (the tests): a folder, a file per disk name. */
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include "../src/disk.h"
+#include "disk.h"
+#include "platform/host/disk_folder.h"
 
 static FILE *writing;
 static FILE *reading;
 static char status[48] = "00, OK,00,00";
+static const char *folder = ".";
+static long full_after;
+
+void disk_folder_use(const char *path)
+{
+    folder = path;
+}
+
+void disk_folder_full_after(long bytes)
+{
+    full_after = bytes;
+}
 
 static void path_of(const char *name, char *path)
 {
-    const char *dir = getenv("DISK_DIR");
-    snprintf(path, 512, "%s/%s", dir ? dir : ".", name);
+    snprintf(path, 512, "%s/%s", folder, name);
 }
 
 int disk_open_write(const char *name, unsigned char type)
@@ -25,8 +37,7 @@ int disk_open_write(const char *name, unsigned char type)
 
 int disk_write(const unsigned char *data, unsigned int length)
 {
-    const char *full = getenv("DISK_FULL_AFTER");
-    if (full && ftell(writing) + (long)length > atol(full)) {
+    if (full_after && ftell(writing) + (long)length > full_after) {
         snprintf(status, sizeof status, "72,DISK FULL,00,00");
         return -1;
     }

@@ -77,21 +77,23 @@ Needs [cc65](https://cc65.github.io/) (2.18 or 2.19) and, for the disk image, VI
 | Path | |
 |---|---|
 | `src/main.c` | the screen, the keys, the details, updating, starting a title |
-| `src/preview.c` | downloading and showing a preview |
+| `src/platform/c64/preview.c` | downloading and showing a preview |
 | `src/store.c` | the directory and the local index, install / update / remove |
 | `src/http.c` | HTTP/1.0 GET, the body streamed to a sink |
 | `src/directory.c` | `INDEX.TXT` lines |
 | `src/config.c`, `src/crc32.c`, `src/text.c` | `WE64.CFG`, zlib's CRC-32, ASCII ↔ PETSCII |
-| `src/net.h`, `src/net_uci.c`, `src/net_modem.c`, `src/net_ip65.c` | one TCP connection, three drivers |
-| `src/disk.h`, `src/disk_cbm.c` | the KERNAL file calls; channel 15 stays open while files are |
-| `host/` | the host versions of `net` and `disk`, the test server, the tests, `modem.py` (a Hayes modem for VICE) |
+| `src/net.h`, `src/platform/c64/net_uci.c`, `net_modem.c`, `net_ip65.c` | one TCP connection, three drivers |
+| `src/disk.h`, `src/platform/c64/disk_cbm.c` | the KERNAL file calls; channel 15 stays open while files are |
+| `src/platform/host/disk_folder.c` | the disk of the tests: a folder |
+| `test/store_test.c`, `test/support/net_fake.c` | the host tests, and the network driver they use: an HTTP/1.0 server in the process |
+| `host/modem.py` | a Hayes modem for VICE |
 | `vendor/ip65` | ip65 (MPL 1.1), the commit in `vendor/ip65/VENDORED` |
 
 Everything on the wire is ASCII, and cc65 stores string literals as PETSCII: literals that go out are converted (`ascii_copy`), and wire bytes are compared as numbers (`ASCII_BAR` and the rest), never as character literals. DOS commands (`s0:`, `r0:`, `cd:`) are written in lower case, which cc65 stores as the unshifted PETSCII the drive expects.
 
 ## Tests
 
-- **Host** (`scripts/ci-test.sh`, CI on every push): the portable layers built with the system compiler against a socket driver and a folder for a disk, talking to `host/server.py`, an HTTP/1.0 server that serves a directory the tests write: install, update, a file that does not match its line, a 404, a full disk, local only, remove, a body without `Content-Length`.
+- **Host** (`make test`, CI on every push): the portable layers built with the system compiler against a folder for a disk and a network driver that is an HTTP/1.0 server in the process (`test/support/net_fake.c`), serving a folder the tests write: install, update, a file that does not match its line, a 404, a full disk, local only, remove, a body without `Content-Length`. They follow the WarpEngine pipeline's convention: every `test/*_test.c` is a program built with the host compiler (`-std=c99 -Wall -Wextra -Werror -DHOST_TEST`) from all of `src/` except `main.c` and `platform/c64/`, plus `test/support/`, run with `TEST_ROOT` set to an empty folder, and passes when it exits with 0.
 - **VICE with a SwiftLink and a modem** (`scripts/vice-modem.sh`: VICE's RS232 line to `host/modem.py`, which dials the real `archive.teletypegames.org`): the directory, installing (the file on the disk is byte for byte the one on the archive), an update check, and starting the installed title, all with the live server.
 - **VICE, no network**: the list from `WE64.IDX`, and starting a title through the keyboard buffer.
 - **VICE with an RR-Net** (a VICE built with Ethernet, pcap on the Mac's Wi-Fi): the ip65 driver finds the card and gets an address by DHCP; the Wi-Fi access point does not deliver unicast replies to the emulated card's MAC address, so DNS times out there, and the whole download needs a wired interface.

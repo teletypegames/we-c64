@@ -9,3 +9,4 @@ platform: c64
 build: cc65
 net: ip65
 disable: web stores win_x64 linux_x64 mac_arm64
+test: host

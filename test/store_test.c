@@ -1,55 +1,59 @@
-/* The store against a real HTTP server and a folder for a disk.
- *
- *   SERVER_ROOT=<served folder> DISK_DIR=<disk folder> PORT=<port> ./test_store
- *
- * Every scenario writes the directory it needs into SERVER_ROOT/C64 first. */
+/* The store against an HTTP server in the process (support/net_fake.c) and
+ * a folder for a disk (platform/host/disk_folder.c), both under $TEST_ROOT:
+ * server/ is served, disk/ is the disk. Every scenario writes the directory
+ * it needs into server/C64 first. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include "../src/config.h"
-#include "../src/crc32.h"
-#include "../src/disk.h"
-#include "../src/http.h"
-#include "../src/directory.h"
-#include "../src/store.h"
+#include "config.h"
+#include "crc32.h"
+#include "disk.h"
+#include "http.h"
+#include "directory.h"
+#include "store.h"
+#include "platform/host/disk_folder.h"
+#include "support/net_fake.h"
 
-extern const NetDriver net_posix;
+#define PORT 80
+
+static char server_root[256];
+static char disk_root[256];
 
 static int failures;
 static Store store;
 
 #define CHECK(cond, what) do { if (cond) printf("  ok    %s\n", what); else { printf("  FAIL  %s\n", what); ++failures; } } while (0)
 
-static void path_in(const char *root_env, const char *name, char *path)
+static void path_in(const char *root, const char *name, char *path)
 {
-    snprintf(path, 512, "%s/%s", getenv(root_env), name);
+    snprintf(path, 512, "%s/%s", root, name);
 }
 
-static void write_file(const char *root_env, const char *name, const char *data, size_t length)
+static void write_file(const char *root, const char *name, const char *data, size_t length)
 {
     char path[512];
     FILE *f;
-    path_in(root_env, name, path);
+    path_in(root, name, path);
     f = fopen(path, "wb");
     fwrite(data, 1, length, f);
     fclose(f);
 }
 
-static long file_size(const char *root_env, const char *name)
+static long file_size(const char *root, const char *name)
 {
     char path[512];
     struct stat st;
-    path_in(root_env, name, path);
+    path_in(root, name, path);
     return stat(path, &st) == 0 ? (long)st.st_size : -1;
 }
 
-static int file_equals(const char *root_env, const char *name, const char *data, size_t length)
+static int file_equals(const char *root, const char *name, const char *data, size_t length)
 {
     char path[512], buffer[4096];
     FILE *f;
     size_t n;
-    path_in(root_env, name, path);
+    path_in(root, name, path);
     f = fopen(path, "rb");
     if (!f) return 0;
     n = fread(buffer, 1, sizeof buffer, f);
@@ -76,12 +80,12 @@ static void directory_add(const char *file, const char *version, const char *dat
              file, version, length, crc_of(data, length), title, title);
     strcat(index_text, line);
     snprintf(name, sizeof name, "C64/%s", file);
-    write_file("SERVER_ROOT", name, data, length);
+    write_file(server_root, name, data, length);
 }
 
 static void directory_publish(void)
 {
-    write_file("SERVER_ROOT", "C64/INDEX.TXT", index_text, strlen(index_text));
+    write_file(server_root, "C64/INDEX.TXT", index_text, strlen(index_text));
 }
 
 static int remote_index(const char *file)
@@ -152,9 +156,9 @@ static void test_store(void)
     int i;
     printf("store\n");
     store_init(&store);
-    store.net = &net_posix;
+    store.net = &net_fake;
     strcpy(store.config.host, "127.0.0.1");
-    store.config.port = (unsigned int)atoi(getenv("PORT"));
+    store.config.port = PORT;
 
     directory_begin();
     directory_add("GAMEONE.PRG", "1.0.0", game1, sizeof game1 - 1, "Game One");
@@ -168,14 +172,14 @@ static void test_store(void)
 
     i = remote_index("GAMEONE.PRG");
     CHECK(store_install(&store, (unsigned char)i, 0) == STORE_OK, "install GAMEONE");
-    CHECK(file_equals("DISK_DIR", "GAMEONE", game1, sizeof game1 - 1), "GAMEONE on the disk, byte for byte");
-    CHECK(file_size("DISK_DIR", "GAMEONE.TMP") < 0, "no GAMEONE.TMP left");
+    CHECK(file_equals(disk_root, "GAMEONE", game1, sizeof game1 - 1), "GAMEONE on the disk, byte for byte");
+    CHECK(file_size(disk_root, "GAMEONE.TMP") < 0, "no GAMEONE.TMP left");
     CHECK(store_state(&store, "GAMEONE.PRG", "1.0.0") == STATE_INSTALLED, "installed");
 
     store_init(&store);
-    store.net = &net_posix;
+    store.net = &net_fake;
     strcpy(store.config.host, "127.0.0.1");
-    store.config.port = (unsigned int)atoi(getenv("PORT"));
+    store.config.port = PORT;
     CHECK(store_load_local(&store) == STORE_OK && store.local_count == 1 && strcmp(store.local[0].version, "1.0.0") == 0,
           "WE64.IDX remembers it");
 
@@ -186,16 +190,16 @@ static void test_store(void)
     store_fetch(&store, 0);
     CHECK(store_state(&store, "GAMEONE.PRG", "1.1.0") == STATE_UPDATE, "a new version is an update");
     CHECK(store_install(&store, (unsigned char)remote_index("GAMEONE.PRG"), 0) == STORE_OK &&
-          file_equals("DISK_DIR", "GAMEONE", game1b, sizeof game1b - 1), "the update replaces it");
+          file_equals(disk_root, "GAMEONE", game1b, sizeof game1b - 1), "the update replaces it");
 
     directory_begin();
     directory_add("GAMEONE.PRG", "1.2.0", game1b, sizeof game1b - 1, "Game One");
     directory_publish();
-    write_file("SERVER_ROOT", "C64/GAMEONE.PRG", game1, sizeof game1 - 1);
+    write_file(server_root, "C64/GAMEONE.PRG", game1, sizeof game1 - 1);
     store_fetch(&store, 0);
     CHECK(store_install(&store, (unsigned char)remote_index("GAMEONE.PRG"), 0) == STORE_ERR_CHECK,
           "a file that does not match its line is refused");
-    CHECK(file_equals("DISK_DIR", "GAMEONE", game1b, sizeof game1b - 1) && file_size("DISK_DIR", "GAMEONE.TMP") < 0,
+    CHECK(file_equals(disk_root, "GAMEONE", game1b, sizeof game1b - 1) && file_size(disk_root, "GAMEONE.TMP") < 0,
           "and the installed version stays, no TMP left");
     CHECK(store_state(&store, "GAMEONE.PRG", "1.2.0") == STATE_UPDATE, "still offered as an update");
 
@@ -205,21 +209,21 @@ static void test_store(void)
     directory_publish();
     store_fetch(&store, 0);
     CHECK(store_install(&store, (unsigned char)remote_index("MISSING.PRG"), 0) == STORE_ERR_NETWORK &&
-          file_size("DISK_DIR", "MISSING") < 0 && file_size("DISK_DIR", "MISSING.TMP") < 0,
+          file_size(disk_root, "MISSING") < 0 && file_size(disk_root, "MISSING.TMP") < 0,
           "a 404 installs nothing");
 
-    setenv("DISK_FULL_AFTER", "4", 1);
+    disk_folder_full_after(4);
     directory_begin();
     directory_add("GAMETWO.PRG", "2.0.0", game2, sizeof game2 - 1, "Game Two");
     directory_publish();
     store_fetch(&store, 0);
     CHECK(store_install(&store, (unsigned char)remote_index("GAMETWO.PRG"), 0) == STORE_ERR_DISK &&
-          file_size("DISK_DIR", "GAMETWO") < 0 && strstr(store.message, "DISK FULL") != 0,
+          file_size(disk_root, "GAMETWO") < 0 && strstr(store.message, "DISK FULL") != 0,
           "a full disk installs nothing and says so");
-    unsetenv("DISK_FULL_AFTER");
+    disk_folder_full_after(0);
 
     CHECK(store_state(&store, "GAMEONE.PRG", 0) == STATE_LOCAL_ONLY, "a title gone from the server is local only");
-    CHECK(store_remove(&store, "GAMEONE.PRG") == STORE_OK && file_size("DISK_DIR", "GAMEONE") < 0 &&
+    CHECK(store_remove(&store, "GAMEONE.PRG") == STORE_OK && file_size(disk_root, "GAMEONE") < 0 &&
           store_local_find(&store, "GAMEONE.PRG") < 0, "remove takes the file and the line");
     store_load_local(&store);
     CHECK(store.local_count == 0, "and WE64.IDX agrees");
@@ -272,14 +276,14 @@ static void test_preview(void)
     Collected collected;
     printf("preview\n");
     store_init(&store);
-    store.net = &net_posix;
+    store.net = &net_fake;
     strcpy(store.config.host, "127.0.0.1");
-    store.config.port = (unsigned int)atoi(getenv("PORT"));
+    store.config.port = PORT;
     directory_begin();
     directory_add("GAMEONE.PRG", "1.0.0", game1, sizeof game1 - 1, "Game One");
     directory_add("GAMETWO.PRG", "2.0.0", game2, sizeof game2 - 1, "Game Two");
     directory_publish();
-    write_file("SERVER_ROOT", "C64/GAMEONE.PVW", picture, sizeof picture - 1);
+    write_file(server_root, "C64/GAMEONE.PVW", picture, sizeof picture - 1);
     store_fetch(&store, 0);
     memset(&collected, 0, sizeof collected);
     CHECK(store_preview(&store, (unsigned char)remote_index("GAMEONE.PRG"), collect_sink, &collected, 0) == STORE_OK &&
@@ -295,24 +299,45 @@ static void test_http(void)
     HttpResult result;
     unsigned int got = 0;
     printf("http\n");
-    CHECK(http_get(&net_posix, "127.0.0.1", (unsigned int)atoi(getenv("PORT")), "/C64/NOLENGTH.PRG",
+    CHECK(http_get(&net_fake, "127.0.0.1", PORT, "/C64/NOLENGTH.PRG",
                    nolength_sink, &got, 0, &result) == HTTP_OK && got == 10 && result.length == 10,
           "a body without Content-Length ends with the connection");
     got = 0;
-    CHECK(http_get(&net_posix, "127.0.0.1", (unsigned int)atoi(getenv("PORT")), "/C64/LEADING.PRG",
+    CHECK(http_get(&net_fake, "127.0.0.1", PORT, "/C64/LEADING.PRG",
                    nolength_sink, &got, 0, &result) == HTTP_OK && got == 4 && result.status == 200,
           "an empty line before the status line is skipped");
     got = 0;
-    CHECK(http_get(&net_posix, "127.0.0.1", (unsigned int)atoi(getenv("PORT")), "/C64/TRAILING.PRG",
+    CHECK(http_get(&net_fake, "127.0.0.1", PORT, "/C64/TRAILING.PRG",
                    nolength_sink, &got, 0, &result) == HTTP_OK && got == 4,
           "bytes past Content-Length are dropped");
-    CHECK(http_get(&net_posix, "127.0.0.1", (unsigned int)atoi(getenv("PORT")), "/C64/NOPE.PRG",
+    CHECK(http_get(&net_fake, "127.0.0.1", PORT, "/C64/NOPE.PRG",
                    nolength_sink, &got, 0, &result) == HTTP_ERR_STATUS && result.status == 404,
           "a 404 is a status error");
 }
 
+static int make_folders(void)
+{
+    char path[300];
+    const char *root = getenv("TEST_ROOT");
+    if (!root) {
+        printf("TEST_ROOT is not set\n");
+        return 0;
+    }
+    snprintf(server_root, sizeof server_root, "%s/server", root);
+    snprintf(disk_root, sizeof disk_root, "%s/disk", root);
+    snprintf(path, sizeof path, "%s/C64", server_root);
+    if (mkdir(server_root, 0755) || mkdir(path, 0755) || mkdir(disk_root, 0755)) {
+        printf("cannot make the folders in %s\n", root);
+        return 0;
+    }
+    net_fake_serve(server_root);
+    disk_folder_use(disk_root);
+    return 1;
+}
+
 int main(void)
 {
+    if (!make_folders()) return 2;
     crc32_init();
     test_config();
     test_directory_lines();
