@@ -103,7 +103,7 @@ Auto-detection has to tell apart cards that share the I/O area: a SwiftLink at $
 
 ## Publishing
 
-Like every other C64 title of Teletype Games: `.woodpecker/warp.yaml` is a `platform: c64` marker, and the WarpEngine of teletypegames.org serves the pipeline. `build: cc65` and `net: ip65` make its build step compile `src/*.c` and `src/*.s` with cl65 and link the ip65 of the `c64-builder` image (the same commit as `vendor/ip65`) instead of assembling `main.asm` with ACME; the rest is the same: `commodore-pack` builds the browser and native players around the PRG, and the version in `metadata.json` (keep `src/version.h` the same) is uploaded and published on a push to master. The C64 directory then serves it as `WE64.PRG`, so WE64 can update itself: installing it over the running copy replaces the file on the disk; start it again.
+Like every other C64 title of Teletype Games: `.woodpecker/warp.yaml` is a `platform: c64` marker, and the WarpEngine of teletypegames.org serves the pipeline. `build: cc65` and `net: ip65` make its build step compile `src/*.c` and `src/*.s` with cl65 and link the ip65 of the `c64-builder` image (the same commit as `vendor/ip65`) instead of assembling `main.asm` with ACME; the rest is the same: `commodore-pack` builds the browser and native players around the PRG, and the version in `we.metadata.json` (keep `src/version.h` the same) is uploaded and published on a push to master. The C64 directory then serves it as `WE64.PRG`, so WE64 can update itself: installing it over the running copy replaces the file on the disk; start it again.
 
 The host tests run in the pipeline's `check` step (`make check`, in the `c64-builder` image).
 
