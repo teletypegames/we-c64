@@ -3,6 +3,7 @@
   "title": "WE64",
   "author": "Teletype Games",
   "desc": "The Teletype Games store on the C64: lists the C64 directory of archive.teletypegames.org, installs and updates the games over the network (an Ultimate, a SwiftLink with a WiFi modem, or an RR-Net/ETH64 cartridge) and starts them.",
+  "site": "https://wiki.teletypegames.org/stores/we-c64",
   "license": "MIT",
   "category": "store",
   "directory_name": "WE64",
