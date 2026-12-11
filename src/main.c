@@ -545,8 +545,12 @@ static void draw_info(unsigned char index)
     put_ascii(entry->author, 28);
     put_label(LIST_TOP + 6, "type");
     put_category(entry->category, 28);
+    if (entry->tags[0]) {
+        put_label(LIST_TOP + 7, "tags");
+        put_ascii(entry->tags, 28);
+    }
     textcolor(COLOR_LIGHTBLUE);
-    put_wrapped(entry->description, LIST_TOP + 8);
+    put_wrapped(entry->description, entry->tags[0] ? LIST_TOP + 9 : LIST_TOP + 8);
     textcolor(COLOR_GRAY3);
     gotoxy(0, HELP_ROW);
     revers(1);

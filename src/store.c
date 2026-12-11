@@ -8,9 +8,9 @@
 
 static unsigned char chunk[CHUNK];
 
-/* One line, one entry, one URL and one HTTP result serve every function
- * here: none of them runs inside another. */
-static char line[DIRECTORY_LINE_MAX + 1];
+/* One entry, one URL and one HTTP result serve every function here: none of
+ * them runs inside another. The local index is read and written a line at a
+ * time in the directory's line buffer, which is free outside store_fetch. */
 static DirectoryEntry entry;
 static char url[64];
 static HttpResult result;
@@ -87,17 +87,17 @@ int store_load_local(Store *store)
         for (i = 0; i < n; ++i) {
             c = chunk[i];
             if (c == ASCII_LF || c == ASCII_CR) {
-                line[length] = 0;
-                if (length && directory_parse_local_line(line, &entry)) local_put(store, &entry);
+                directory_line[length] = 0;
+                if (length && directory_parse_local_line(directory_line, &entry)) local_put(store, &entry);
                 length = 0;
             } else if (length < DIRECTORY_LINE_MAX) {
-                line[length++] = (char)c;
+                directory_line[length++] = (char)c;
             }
         }
     }
     disk_close_read();
-    line[length] = 0;
-    if (length && directory_parse_local_line(line, &entry)) local_put(store, &entry);
+    directory_line[length] = 0;
+    if (length && directory_parse_local_line(directory_line, &entry)) local_put(store, &entry);
     return STORE_OK;
 }
 
@@ -116,8 +116,8 @@ static int save_local(Store *store)
         strcpy(entry.version, store->local[i].version);
         entry.size = store->local[i].size;
         entry.crc32 = store->local[i].crc32;
-        directory_format_line(&entry, line);
-        if (disk_write((const unsigned char *)line, (unsigned int)strlen(line)) != 0) {
+        directory_format_line(&entry, directory_line);
+        if (disk_write((const unsigned char *)directory_line, (unsigned int)strlen(directory_line)) != 0) {
             disk_close_write();
             return STORE_ERR_DISK;
         }

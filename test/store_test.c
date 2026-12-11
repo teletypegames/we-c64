@@ -127,8 +127,36 @@ static void test_directory_lines(void)
           "a version 2 line: the category and the preview");
     CHECK(directory_parse_line("A.PRG|1|1|00000000|x|y|z||", &entry) && entry.category[0] == 0 && !entry.preview,
           "a version 2 line without category and preview");
+    CHECK(entry.tags[0] == 0, "a version 2 line has no tags");
+    CHECK(directory_parse_line("ARIADNE.PRG|1.1.0|10561|3c0f5d2a|Thread of Ariadne|Teletype Games|Co-op.||ARIADNE.PVW|ORIG AI/H",
+                               &entry) && strcmp(entry.tags, "ORIG AI/H") == 0 && entry.preview && entry.category[0] == 0,
+          "a version 3 line: the tags");
+    CHECK(directory_parse_line("A.PRG|1|1|00000000|x|y|z|game||", &entry) && entry.tags[0] == 0,
+          "a version 3 line without tags");
+    CHECK(directory_parse_line("A.PRG|1|1|00000000|x|y|z|game||AI|later", &entry) && strcmp(entry.tags, "AI") == 0,
+          "a field after the tags is left out");
+    CHECK(directory_parse_line("A.PRG|1|1|00000000|x|y|z|game||ADPT AI HAND", &entry) && strcmp(entry.tags, "ADPT AI") == 0,
+          "tags that do not fit keep the whole abbreviations only");
+    CHECK(directory_parse_line("A.PRG|1|1|00000000|x|y|z|game||ADPT HAND X", &entry) && strncmp(entry.tags, "ADPT HAND", 9) == 0,
+          "tags that fill the field exactly are kept");
+    CHECK(directory_parse_line("A.PRG|1|1|00000000|x|y|z|game||ABCDEFGHIJK", &entry) && entry.tags[0] == 0,
+          "an abbreviation longer than the field is left out");
     CHECK(directory_parse_line("A.PRG|1|1|00000000|A title of more than thirty-two characters|y|z|game|", &entry) &&
           strlen(entry.title) == DIRECTORY_TITLE_MAX, "a long title is cut");
+    {
+        static Directory dir;
+        static const char text[] =
+            "#SHELF 3 file|version|size|crc32|title|author|description|category|preview|tags\r\n"
+            "ARIADNE.PRG|1.1.0|10561|3c0f5d2a|Thread of Ariadne|Teletype Games|Co-op labyrinth for two.||ARIADNE.PVW|ORIG AI/H\r\n"
+            "HEXIUM.PRG|0.2.0|15249|269d1dc4|Hexium|Teletype Games|Hexagons.|game|HEXIUM.PVW";
+        directory_clear(&dir);
+        directory_feed(&dir, (const unsigned char *)text, 100);
+        directory_feed(&dir, (const unsigned char *)text + 100, (unsigned int)strlen(text) - 100);
+        directory_finish(&dir);
+        CHECK(dir.count == 2 && dir.skipped == 0 && strcmp(dir.entries[0].tags, "ORIG AI/H") == 0 &&
+              dir.entries[1].tags[0] == 0 && strcmp(dir.entries[1].category, "game") == 0,
+              "a version 3 index streams in, with and without tags");
+    }
     CHECK(!directory_parse_line("ariadne.prg|1|1|00000000|x|y|z", &entry), "a lower-case file name is refused");
     CHECK(!directory_parse_line("A.PRG|1|ten|00000000|x|y|z", &entry), "a size that is not a number is refused");
     strcpy(entry.file, "C64-DEMO.PRG");

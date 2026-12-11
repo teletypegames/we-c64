@@ -1,11 +1,13 @@
 /* One directory: the titles of INDEX.TXT, or of the local WE64.IDX.
  *
- *   #SHELF 2 file|version|size|crc32|title|author|description|category|preview
- *   ARIADNE.PRG|1.1.0|10561|e6d8fe00|Thread of Ariadne|Teletype Games|...|game|ARIADNE.PVW
+ *   #SHELF 3 file|version|size|crc32|title|author|description|category|preview|tags
+ *   ARIADNE.PRG|1.1.0|10561|e6d8fe00|Thread of Ariadne|Teletype Games|...|game|ARIADNE.PVW|ORIG AI/H
  *
- * Version 1 lines end after the description; the category and the preview
- * name are then empty. A non-empty preview field means NAME.PVW is in the
- * directory beside NAME.PRG. (`#SHELF` is the header the engine writes; a
+ * Version 1 lines end after the description, version 2 lines after the
+ * preview; the missing fields are then empty. A non-empty preview field means
+ * NAME.PVW is in the directory beside NAME.PRG. The tags are the
+ * abbreviations of the title's named tags, separated by spaces; only whole
+ * ones are kept, as many as fit. (`#SHELF` is the header the engine writes; a
  * line starting with `#` is skipped, so its name does not matter here.)
  *
  * A line is read a byte at a time, so the index streams straight from the
@@ -22,6 +24,7 @@
 #define DIRECTORY_AUTHOR_MAX 16
 #define DIRECTORY_DESC_MAX 100
 #define DIRECTORY_CATEGORY_MAX 8
+#define DIRECTORY_TAGS_MAX 9
 #define DIRECTORY_LINE_MAX 256
 
 typedef struct {
@@ -34,15 +37,19 @@ typedef struct {
     char description[DIRECTORY_DESC_MAX + 1];
     char category[DIRECTORY_CATEGORY_MAX + 1];
     unsigned char preview;
+    char tags[DIRECTORY_TAGS_MAX + 1];
 } DirectoryEntry;
 
 typedef struct {
     DirectoryEntry entries[DIRECTORY_MAX];
     unsigned char count;
     unsigned char skipped;
-    char line[DIRECTORY_LINE_MAX + 1];
     unsigned int line_length;
 } Directory;
+
+/* The line being read. There is one directory; outside directory_feed and
+ * directory_finish the buffer is free, and the local index uses it. */
+extern char directory_line[DIRECTORY_LINE_MAX + 1];
 
 void directory_clear(Directory *dir);
 void directory_feed(Directory *dir, const unsigned char *data, unsigned int length);

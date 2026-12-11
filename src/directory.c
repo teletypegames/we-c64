@@ -2,6 +2,8 @@
 #include "directory.h"
 #include "text.h"
 
+char directory_line[DIRECTORY_LINE_MAX + 1];
+
 void directory_clear(Directory *dir)
 {
     dir->count = 0;
@@ -11,9 +13,9 @@ void directory_clear(Directory *dir)
 
 static void take_line(Directory *dir)
 {
-    dir->line[dir->line_length] = 0;
-    if (dir->line_length == 0 || dir->line[0] == ASCII_HASH) return;
-    if (dir->count < DIRECTORY_MAX && directory_parse_line(dir->line, &dir->entries[dir->count]))
+    directory_line[dir->line_length] = 0;
+    if (dir->line_length == 0 || directory_line[0] == ASCII_HASH) return;
+    if (dir->count < DIRECTORY_MAX && directory_parse_line(directory_line, &dir->entries[dir->count]))
         ++dir->count;
     else
         ++dir->skipped;
@@ -28,7 +30,7 @@ void directory_feed(Directory *dir, const unsigned char *data, unsigned int leng
             take_line(dir);
             dir->line_length = 0;
         } else if (c != ASCII_CR && dir->line_length < DIRECTORY_LINE_MAX) {
-            dir->line[dir->line_length++] = (char)c;
+            directory_line[dir->line_length++] = (char)c;
         }
     }
 }
@@ -82,6 +84,8 @@ static int parse(const char *line, DirectoryEntry *entry, unsigned char strict)
     char number[12];
     const char *p = line;
     char preview[2];
+    char c;
+    unsigned char n;
     p = field(p, entry->file, DIRECTORY_FILE_MAX);
     p = field(p, entry->version, DIRECTORY_VERSION_MAX);
     p = field(p, number, sizeof number - 1);
@@ -95,8 +99,16 @@ static int parse(const char *line, DirectoryEntry *entry, unsigned char strict)
     p = field(p, entry->author, DIRECTORY_AUTHOR_MAX);
     p = field(p, entry->description, DIRECTORY_DESC_MAX);
     p = field(p, entry->category, DIRECTORY_CATEGORY_MAX);
-    field(p, preview, 1);
+    p = field(p, preview, 1);
     entry->preview = preview[0] != 0;
+    /* The tags: whole abbreviations only, as many as fit. */
+    entry->tags[DIRECTORY_TAGS_MAX - 1] = 0;
+    field(p, entry->tags, DIRECTORY_TAGS_MAX);
+    if (entry->tags[DIRECTORY_TAGS_MAX - 1] && (c = p[DIRECTORY_TAGS_MAX]) != 0 && c != ASCII_BAR && c != ASCII_SPACE) {
+        n = DIRECTORY_TAGS_MAX;
+        while (n && entry->tags[--n] != ASCII_SPACE) {}
+        entry->tags[n] = 0;
+    }
     if (!valid_file(entry->file) || !entry->version[0]) return 0;
     if (!entry->title[0]) strcpy(entry->title, entry->file);
     return 1;

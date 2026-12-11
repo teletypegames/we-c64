@@ -28,7 +28,7 @@ It finds the network (an Ultimate, then a modem, then an RR-Net/ETH64), reads th
 | R | start the title: WE64 leaves, and LOAD and RUN go through the keyboard buffer |
 | DEL | remove it from the disk (asks first) |
 | U | update every title that has a new version (WE64 itself is offered at start) |
-| SPACE | the details of the title: file, the directory's and the disk's version, size, author, category, the whole description |
+| SPACE | the details of the title: file, the directory's and the disk's version, size, author, category, the tags (when the title has any, e.g. `ORIG AI/H`), the whole description |
 | P | the preview: a picture of the title on the whole screen, any key returns |
 | C | one category only: all, then each category of the directory in turn (a title without one is a *game*) |
 | F1 | read the directory again (or try the network again) |
@@ -39,10 +39,10 @@ A title is *installed*, an *update* (the server has another version) or *local o
 
 ## How it installs
 
-1. `GET /C64/INDEX.TXT` over HTTP/1.0 with a `Host` header. Each line is `file|version|size|crc32|title|author|description|category|preview` (the WarpEngine directory format, whose header line is `#SHELF 2`; a version 1 line, without the last two fields, reads too). The list holds 24 titles; more are counted as skipped.
+1. `GET /C64/INDEX.TXT` over HTTP/1.0 with a `Host` header. Each line is `file|version|size|crc32|title|author|description|category|preview|tags` (the WarpEngine directory format, whose header line is `#SHELF 3`; a version 2 line, without the tags, and a version 1 line, without the last three fields, read too). The tags are the abbreviations of the title's named tags separated by spaces (`ORIG AI/H`: an original idea with AI-assisted content); WE64 keeps 9 characters of them, whole abbreviations only. The list holds 24 titles; more are counted as skipped.
 2. A title is downloaded to `NAME.TMP` on the disk as it arrives, with its CRC-32 computed on the way.
 3. Only if the size and the CRC-32 match the index line: `S0:NAME`, then `R0:NAME=NAME.TMP`. Otherwise `NAME.TMP` is scratched and the installed version stays.
-4. `WE64.IDX` (the same format, the titles installed here) is written last, through `WE64.IDN` and a rename.
+4. `WE64.IDX` (the first seven fields of the same format, the titles installed here) is written last, through `WE64.IDN` and a rename.
 
 The disk name is the directory name without `.PRG` (`ARIADNE.PRG` → `ARIADNE`). The 1541's `@0:` save-with-replace is not used.
 
