@@ -16,7 +16,7 @@ SOURCES = src/main.c src/store.c src/http.c src/directory.c src/config.c src/crc
           src/platform/c64/disk_cbm.c src/platform/c64/net_uci.c src/platform/c64/net_ip65.c \
           src/platform/c64/net_modem.c src/platform/c64/preview.c src/stacksize.s
 
-.PHONY: all test check vice clean
+.PHONY: all build run rebuild test check vice clean
 
 all: build/we64.prg build/we64.d64
 
@@ -69,3 +69,11 @@ clean:
 	rm -rf build we-c64.prg
 	$(MAKE) -C $(IP65)/ip65 clean
 	$(MAKE) -C $(IP65)/drivers clean
+
+# The WarpEngine template's shared targets (the Toolbox's tasks call them).
+build: all
+
+run: vice
+
+rebuild: clean
+	$(MAKE) build

@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "warpengine",
+      "target": "build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "clean",
+      "type": "warpengine",
+      "target": "clean"
+    },
+    {
+      "label": "rebuild",
+      "type": "warpengine",
+      "target": "rebuild"
+    },
+    {
+      "label": "run (VICE)",
+      "detail": "Runs the build in VICE (x64sc) on this computer: needs a local VICE, does not run in the dev container",
+      "type": "warpengine",
+      "target": "run",
+      "host": true
+    },
+    {
+      "label": "dev image",
+      "detail": "Builds the dev container image locally from .devcontainer/Dockerfile",
+      "type": "warpengine",
+      "action": "devImage",
+      "problemMatcher": []
+    }
+  ]
+}
