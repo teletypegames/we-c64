@@ -111,7 +111,8 @@ static void message(const char *text)
 
 static const char *row_file(const Row *row)
 {
-    return row->kind == ROW_REMOTE ? store.remote.entries[row->index].file : store.local[row->index].file;
+    if (row->kind == ROW_REMOTE) return store.remote.entries[row->index].file;
+    return store.local[row->index].file;
 }
 
 static void collect_categories(void)
@@ -151,7 +152,10 @@ static void build_rows(void)
         rows[row_count].kind = ROW_LOCAL;
         rows[row_count++].index = i;
     }
-    if (selected >= row_count) selected = row_count ? row_count - 1 : 0;
+    if (selected >= row_count) {
+        selected = 0;
+        if (row_count) selected = row_count - 1;
+    }
 }
 
 static unsigned char row_state(const Row *row)
@@ -169,7 +173,8 @@ static void draw_header(void)
     cputc(' ');
     if (filter) put_category(categories[filter - 1], 40 - 10 - (unsigned char)strlen(WE64_VERSION) - 10);
     else put_text("all", 40 - 10 - (unsigned char)strlen(WE64_VERSION) - 10);
-    put_text(online && store.net ? store.net->name : (const char *)"offline", 10);
+    if (online && store.net) put_text(store.net->name, 10);
+    else put_text("offline", 10);
     revers(0);
     textcolor(COLOR_GRAY3);
 }
@@ -249,7 +254,8 @@ static void draw_help(void)
     gotoxy(0, HELP_ROW);
     revers(1);
     textcolor(COLOR_GRAY2);
-    put_text(online ? " ret get r run del u all spc info c type" : " r run  del remove  f1 retry  q quit", 39);
+    if (online) put_text(" ret get r run del u all spc info c type", 39);
+    else put_text(" r run  del remove  f1 retry  q quit", 39);
     revers(0);
     textcolor(COLOR_GRAY3);
 }
@@ -270,7 +276,8 @@ static void draw_all(void)
     draw_list();
     if (!row_count) {
         gotoxy(1, LIST_TOP + 1);
-        cputs(online ? "The directory is empty." : "Nothing installed, and no network.");
+        if (online) cputs("The directory is empty.");
+        else cputs("Nothing installed, and no network.");
     }
     draw_help();
 }
@@ -550,12 +557,14 @@ static void draw_info(unsigned char index)
         put_ascii(entry->tags, 28);
     }
     textcolor(COLOR_LIGHTBLUE);
-    put_wrapped(entry->description, entry->tags[0] ? LIST_TOP + 9 : LIST_TOP + 8);
+    if (entry->tags[0]) put_wrapped(entry->description, LIST_TOP + 9);
+    else put_wrapped(entry->description, LIST_TOP + 8);
     textcolor(COLOR_GRAY3);
     gotoxy(0, HELP_ROW);
     revers(1);
     textcolor(COLOR_GRAY2);
-    put_text(entry->preview ? " ret get  r run  p preview  other: back" : " ret get  r run  other key: back", 39);
+    if (entry->preview) put_text(" ret get  r run  p preview  other: back", 39);
+    else put_text(" ret get  r run  other key: back", 39);
     revers(0);
     textcolor(COLOR_GRAY3);
 }
@@ -624,7 +633,8 @@ static void update_all(void)
     }
     message("");
     show_count(done);
-    cputs(done == 1 ? " title updated" : " titles updated");
+    if (done == 1) cputs(" title updated");
+    else cputs(" titles updated");
 }
 
 /* A WE64 in the directory other than this one is offered; once installed,
@@ -682,7 +692,8 @@ int main(void)
 
     for (;;) {
         c = cgetc();
-        row = row_count ? &rows[selected] : 0;
+        row = 0;
+        if (row_count) row = &rows[selected];
         switch (c) {
         case KEY_DOWN:
             if (selected + 1 < row_count) {

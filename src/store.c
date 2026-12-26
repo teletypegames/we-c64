@@ -124,7 +124,8 @@ static int save_local(Store *store)
     }
     if (disk_close_write() != 0) return STORE_ERR_DISK;
     disk_scratch(name);
-    return disk_rename(next, name) == 0 ? STORE_OK : STORE_ERR_DISK;
+    if (disk_rename(next, name) != 0) return STORE_ERR_DISK;
+    return STORE_OK;
 }
 
 static int directory_sink(const unsigned char *data, unsigned int length, void *context)
@@ -177,7 +178,8 @@ unsigned char store_state(const Store *store, const char *file, const char *remo
     int i = store_local_find(store, file);
     if (i < 0) return STATE_AVAILABLE;
     if (!remote_version) return STATE_LOCAL_ONLY;
-    return strcmp(store->local[i].version, remote_version) == 0 ? STATE_INSTALLED : STATE_UPDATE;
+    if (strcmp(store->local[i].version, remote_version) != 0) return STATE_UPDATE;
+    return STATE_INSTALLED;
 }
 
 typedef struct {

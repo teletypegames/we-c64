@@ -31,8 +31,9 @@ int disk_open_write(const char *name, unsigned char type)
     (void)type;
     path_of(name, path);
     writing = fopen(path, "wb");
-    if (!writing) snprintf(status, sizeof status, "26,WRITE PROTECT ON,00,00");
-    return writing ? 0 : -1;
+    if (writing) return 0;
+    snprintf(status, sizeof status, "26,WRITE PROTECT ON,00,00");
+    return -1;
 }
 
 int disk_write(const unsigned char *data, unsigned int length)
@@ -41,14 +42,16 @@ int disk_write(const unsigned char *data, unsigned int length)
         snprintf(status, sizeof status, "72,DISK FULL,00,00");
         return -1;
     }
-    return fwrite(data, 1, length, writing) == length ? 0 : -1;
+    if (fwrite(data, 1, length, writing) != length) return -1;
+    return 0;
 }
 
 int disk_close_write(void)
 {
     int result = fclose(writing);
     writing = 0;
-    return result == 0 ? 0 : -1;
+    if (result != 0) return -1;
+    return 0;
 }
 
 int disk_open_read(const char *name, unsigned char type)
@@ -57,8 +60,12 @@ int disk_open_read(const char *name, unsigned char type)
     (void)type;
     path_of(name, path);
     reading = fopen(path, "rb");
-    snprintf(status, sizeof status, reading ? "00, OK,00,00" : "62,FILE NOT FOUND,00,00");
-    return reading ? 0 : -1;
+    if (!reading) {
+        snprintf(status, sizeof status, "62,FILE NOT FOUND,00,00");
+        return -1;
+    }
+    snprintf(status, sizeof status, "00, OK,00,00");
+    return 0;
 }
 
 int disk_read(unsigned char *buffer, unsigned int max)
@@ -85,7 +92,8 @@ int disk_rename(const char *from, const char *to)
     char a[512], b[512];
     path_of(from, a);
     path_of(to, b);
-    return rename(a, b) == 0 ? 0 : -1;
+    if (rename(a, b) != 0) return -1;
+    return 0;
 }
 
 const char *disk_status(void) { return status; }

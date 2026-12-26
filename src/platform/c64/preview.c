@@ -99,7 +99,8 @@ int preview_show(Store *store, unsigned char index)
     head[0] = 0;
     VIC_CONTROL1 &= 0xEF;
     result = store_preview(store, index, sink, 0, tick);
-    expected = HEAD + CELLS + BITMAP + (head[0] ? CELLS : 0);
+    expected = HEAD + CELLS + BITMAP;
+    if (head[0]) expected += CELLS;
     if (result == STORE_OK && at != expected) {
         ascii_copy(store->message, "Preview broken");
         result = STORE_ERR_CHECK;
@@ -114,7 +115,8 @@ int preview_show(Store *store, unsigned char index)
     VIC_BORDER = head[2];
     CIA2_BANK &= 0xFC;
     VIC_MEMORY = 0x48;
-    VIC_CONTROL2 = head[0] ? 0xD8 : 0xC8;
+    if (head[0]) VIC_CONTROL2 = 0xD8;
+    else VIC_CONTROL2 = 0xC8;
     VIC_CONTROL1 = 0x3B;
     while (kbhit()) cgetc();
     cgetc();

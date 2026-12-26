@@ -44,7 +44,8 @@ static void lower_into(char *to, const char *value, unsigned char max)
     unsigned char n = 0;
     while (*value && n < max) {
         char c = *value++;
-        to[n++] = (c >= 0x41 && c <= 0x5A) ? (char)(c + 0x20) : c;
+        if (c >= 0x41 && c <= 0x5A) c = (char)(c + 0x20);
+        to[n++] = c;
     }
     to[n] = 0;
 }

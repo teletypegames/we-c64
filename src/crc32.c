@@ -9,7 +9,10 @@ void crc32_init(void)
     uint32_t c;
     for (n = 0; n < 256; ++n) {
         c = n;
-        for (k = 0; k < 8; ++k) c = (c & 1) ? (0xEDB88320UL ^ (c >> 1)) : (c >> 1);
+        for (k = 0; k < 8; ++k) {
+            if (c & 1) c = 0xEDB88320UL ^ (c >> 1);
+            else c >>= 1;
+        }
         table[n] = c;
     }
 }

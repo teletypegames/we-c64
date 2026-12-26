@@ -156,7 +156,8 @@ int http_get(const NetDriver *net, const char *host, unsigned int port, const ch
     net->close();
 
     result->status = head.status;
-    result->length = head.has_length ? head.length : result->received;
+    result->length = result->received;
+    if (head.has_length) result->length = head.length;
     if (error != HTTP_OK) return error;
     if (head.state != HEAD_DONE) return HTTP_ERR_RECEIVE;
     if (head.status != 200) return HTTP_ERR_STATUS;

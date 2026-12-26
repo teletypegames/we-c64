@@ -72,13 +72,15 @@ int disk_cd(const char *dir)
 {
     strcpy(command, "cd:");
     strcat(command, dir);
-    return run_command(command) < 20 ? 0 : -1;
+    if (run_command(command) >= 20) return -1;
+    return 0;
 }
 
 int disk_open_write(const char *name, unsigned char type)
 {
     strcpy(command, name);
-    strcat(command, type == DISK_PRG ? ",p,w" : ",s,w");
+    if (type == DISK_PRG) strcat(command, ",p,w");
+    else strcat(command, ",s,w");
     if (cbm_open(LFN_DATA, device, LFN_DATA, command) != 0) {
         read_status();
         return -1;
@@ -99,13 +101,15 @@ int disk_write(const unsigned char *data, unsigned int length)
 int disk_close_write(void)
 {
     cbm_close(LFN_DATA);
-    return read_status() < 20 ? 0 : -1;
+    if (read_status() >= 20) return -1;
+    return 0;
 }
 
 int disk_open_read(const char *name, unsigned char type)
 {
     strcpy(command, name);
-    strcat(command, type == DISK_PRG ? ",p,r" : ",s,r");
+    if (type == DISK_PRG) strcat(command, ",p,r");
+    else strcat(command, ",s,r");
     if (cbm_open(LFN_DATA, device, LFN_DATA, command) != 0) {
         read_status();
         return -1;
@@ -120,7 +124,8 @@ int disk_open_read(const char *name, unsigned char type)
 int disk_read(unsigned char *buffer, unsigned int max)
 {
     int n = cbm_read(LFN_DATA, buffer, max);
-    return n < 0 ? 0 : n;
+    if (n < 0) return 0;
+    return n;
 }
 
 void disk_close_read(void)
@@ -132,7 +137,8 @@ int disk_scratch(const char *name)
 {
     strcpy(command, "s0:");
     strcat(command, name);
-    return run_command(command) < 20 ? 0 : -1;
+    if (run_command(command) >= 20) return -1;
+    return 0;
 }
 
 int disk_rename(const char *from, const char *to)
@@ -141,7 +147,8 @@ int disk_rename(const char *from, const char *to)
     strcat(command, to);
     strcat(command, "=");
     strcat(command, from);
-    return run_command(command) < 20 ? 0 : -1;
+    if (run_command(command) >= 20) return -1;
+    return 0;
 }
 
 const char *disk_status(void)

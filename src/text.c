@@ -20,7 +20,11 @@ char display_from_ascii(char c)
 }
 #else
 char ascii_from_source(char c) { return c; }
-char display_from_ascii(char c) { return (c < 0x20 || c > 0x7E) ? '?' : c; }
+char display_from_ascii(char c)
+{
+    if (c < 0x20 || c > 0x7E) return '?';
+    return c;
+}
 #endif
 
 void ascii_copy(char *to, const char *source_literal)
@@ -31,7 +35,8 @@ void ascii_copy(char *to, const char *source_literal)
 
 char ascii_upper(char c)
 {
-    return (c >= 0x61 && c <= 0x7A) ? (char)(c - 0x20) : c;
+    if (c >= 0x61 && c <= 0x7A) return (char)(c - 0x20);
+    return c;
 }
 
 int ascii_equal_nocase(const char *a, const char *b)

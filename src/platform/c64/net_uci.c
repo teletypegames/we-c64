@@ -173,7 +173,8 @@ static int send_data(const unsigned char *bytes, unsigned int length)
     static unsigned char request[3 + WRITE_MAX];
     unsigned int part;
     while (length) {
-        part = length > WRITE_MAX ? WRITE_MAX : length;
+        part = length;
+        if (part > WRITE_MAX) part = WRITE_MAX;
         request[0] = TARGET_NETWORK;
         request[1] = NET_WRITE;
         request[2] = socket_id;

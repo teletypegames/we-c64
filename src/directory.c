@@ -49,7 +49,8 @@ static const char *field(const char *p, char *out, unsigned int max)
         ++p;
     }
     out[n] = 0;
-    return *p == ASCII_BAR ? p + 1 : p;
+    if (*p == ASCII_BAR) ++p;
+    return p;
 }
 
 static int parse_number(const char *text, uint32_t *value, unsigned char base)
@@ -139,7 +140,8 @@ static char *put_number(char *p, uint32_t value, unsigned char base)
 {
     char digits[11];
     unsigned char n = 0, d;
-    unsigned char width = base == 16 ? 8 : 1;
+    unsigned char width = 1;
+    if (base == 16) width = 8;
     do {
         d = (unsigned char)(value % base);
         digits[n++] = (char)hex_digits[d];

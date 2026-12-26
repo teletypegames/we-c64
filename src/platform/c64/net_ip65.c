@@ -77,7 +77,8 @@ static int send_data(const unsigned char *data, unsigned int length)
 {
     unsigned int part;
     while (length) {
-        part = length > SEGMENT ? SEGMENT : length;
+        part = length;
+        if (part > SEGMENT) part = SEGMENT;
         if (tcp_send(data, part)) {
             remember_error("send: ");
             return -1;

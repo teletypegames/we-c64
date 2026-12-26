@@ -45,7 +45,8 @@ static long file_size(const char *root, const char *name)
     char path[512];
     struct stat st;
     path_in(root, name, path);
-    return stat(path, &st) == 0 ? (long)st.st_size : -1;
+    if (stat(path, &st) != 0) return -1;
+    return (long)st.st_size;
 }
 
 static int file_equals(const char *root, const char *name, const char *data, size_t length)
@@ -372,6 +373,10 @@ int main(void)
     test_store();
     test_preview();
     test_http();
-    printf(failures ? "%d FAILED\n" : "all passed\n", failures);
-    return failures ? 1 : 0;
+    if (failures) {
+        printf("%d FAILED\n", failures);
+        return 1;
+    }
+    printf("all passed\n");
+    return 0;
 }
